@@ -37,8 +37,12 @@ VSPHERE_ERR_INVALID_CONTENT_LENGTH = "Server returned an invalid content length"
 VSPHERE_ERR_EMPTY_FILE = "Server returned an empty file"
 VSPHERE_ERR_TEXT_CONTENT_TYPE = "Server returned text content instead of a datastore file"
 VSPHERE_ERR_FILE_SIZE_MISMATCH = "Downloaded file size did not match the server response"
-VSPHERE_ERR_TRANSFER_ENCODED_DOWNLOAD = "Server returned an unsupported transfer-encoded datastore file"
-VSPHERE_ERR_DOWNLOAD_TOO_LARGE = "Declared file size {declared} bytes exceeds the maximum download size {maximum} bytes"
+VSPHERE_ERR_TRANSFER_ENCODED_DOWNLOAD = (
+    "Server returned an unsupported transfer-encoded datastore file"
+)
+VSPHERE_ERR_DOWNLOAD_TOO_LARGE = (
+    "Declared file size {declared} bytes exceeds the maximum download size {maximum} bytes"
+)
 VSPHERE_ERR_INVALID_MAX_DOWNLOAD_SIZE = "Maximum download size must be a positive number of MiB"
 VSPHERE_ERR_CANNOT_FIND_SUSPEND_FILE = "Unable to locate suspend file"
 VSPHERE_ERR_SNAPSHOT_URL = "Could not create url to file for snapshot '{}'"
@@ -62,7 +66,9 @@ VSPHERE_PROG_TASK_QUEUED = "Task queued"
 VSPHERE_PROG_TASK_COMPLETED_PERCENT = "Task '{task_name}' {progress}% completed"
 VSPHERE_PROG_TASK_RUNNING = "Task running"
 VSPHERE_TASK_TIMEOUT_SECONDS = 600
-VSPHERE_ERR_TASK_TIMEOUT = "Task '{task_name}' did not complete within {timeout} seconds (last state: {state})"
+VSPHERE_ERR_TASK_TIMEOUT = (
+    "Task '{task_name}' did not complete within {timeout} seconds (last state: {state})"
+)
 VSPHERE_MAX_PROPERTY_PAGES = 1000
 VSPHERE_MAX_PROPERTY_OBJECTS = 100000
 VSPHERE_PROPERTY_RETRIEVAL_TIMEOUT_SECONDS = 600
@@ -87,6 +93,4 @@ VSPHERE_DEFAULT_MAX_DOWNLOAD_SIZE_MB = 300
 # This text is compared with an error that we get from the vsphere server, don't change
 # If you need to change this, then change this value to a list and add the newer string to it.
 # In the code compare it with the list
-VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED = (
-    "Snapshot not taken since the state of the virtual machine has not changed since the last snapshot operation"
-)
+VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED = "Snapshot not taken since the state of the virtual machine has not changed since the last snapshot operation"
