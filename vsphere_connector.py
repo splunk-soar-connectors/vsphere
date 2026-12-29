@@ -845,16 +845,18 @@ class VsphereConnector(BaseConnector):
                     )
 
                     # try to see if this is the snapshot we are looking for
-                    if display_name == snap_name:
+                    if (
+                        display_name == snap_name
                         # see if the file name for this snapshot has been filled in
-                        if "file_name" in snap_list_dict[index]:
-                            if id is None:
+                        and "file_name" in snap_list_dict[index]
+                    ):
+                        if id is None:
+                            snap_path = snap_list_dict[index]["file_name"]
+                            break
+                        elif "id" in snap_list_dict[index]:
+                            if snap_list_dict[index]["id"] == id:
                                 snap_path = snap_list_dict[index]["file_name"]
                                 break
-                            elif "id" in snap_list_dict[index]:
-                                if snap_list_dict[index]["id"] == id:
-                                    snap_path = snap_list_dict[index]["file_name"]
-                                    break
                     continue
 
                 if id is not None:
@@ -864,16 +866,15 @@ class VsphereConnector(BaseConnector):
                         snap_id = m.group(2)
                         snap_list_dict[index].update({"key": index, "id": snap_id})
                         # try to see if this is the snapshot we are looking for
-                        if snap_id == id:
+                        if (
+                            snap_id == id
                             # see if the file name for this snapshot has been filled in
-                            if "file_name" in snap_list_dict[index]:
-                                if VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]:
-                                    if (
-                                        snap_list_dict[index][VSPHERE_JSON_DISPLAY_NAME]
-                                        == snap_name
-                                    ):
-                                        snap_path = snap_list_dict[index]["file_name"]
-                                        break
+                            and "file_name" in snap_list_dict[index]
+                            and VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]
+                            and snap_list_dict[index][VSPHERE_JSON_DISPLAY_NAME] == snap_name
+                        ):
+                            snap_path = snap_list_dict[index]["file_name"]
+                            break
                         continue
         return snap_path
 
