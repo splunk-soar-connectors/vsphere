@@ -35,7 +35,7 @@ from pyVmomi import vim, vmodl  # pylint: disable=no-name-in-module
 from requests.auth import HTTPBasicAuth
 
 # THIS Connector imports
-from vsphere_consts import *
+import vsphere_consts as consts
 
 
 class VsphereConnector(BaseConnector):
@@ -55,7 +55,7 @@ class VsphereConnector(BaseConnector):
 
         self._vs_server = None
         self._verify = True
-        self._max_download_size_bytes = VSPHERE_DEFAULT_MAX_DOWNLOAD_SIZE_MB * 1024 * 1024
+        self._max_download_size_bytes = consts.VSPHERE_DEFAULT_MAX_DOWNLOAD_SIZE_MB * 1024 * 1024
 
     def initialize(self):
         config = self.get_config()
@@ -64,12 +64,15 @@ class VsphereConnector(BaseConnector):
 
         try:
             max_download_size_mb = int(
-                config.get(VSPHERE_JSON_MAX_DOWNLOAD_SIZE_MB, VSPHERE_DEFAULT_MAX_DOWNLOAD_SIZE_MB)
+                config.get(
+                    consts.VSPHERE_JSON_MAX_DOWNLOAD_SIZE_MB,
+                    consts.VSPHERE_DEFAULT_MAX_DOWNLOAD_SIZE_MB,
+                )
             )
             if max_download_size_mb <= 0:
                 raise ValueError
         except (TypeError, ValueError):
-            return self.set_status(phantom.APP_ERROR, VSPHERE_ERR_INVALID_MAX_DOWNLOAD_SIZE)
+            return self.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_INVALID_MAX_DOWNLOAD_SIZE)
         self._max_download_size_bytes = max_download_size_mb * 1024 * 1024
 
         # setup the auth
@@ -111,11 +114,11 @@ class VsphereConnector(BaseConnector):
             )
         except ValueError:
             return self.set_status_save_progress(
-                phantom.APP_ERROR, VSPHERE_ERR_SERVER_FORMAT, server=server
+                phantom.APP_ERROR, consts.VSPHERE_ERR_SERVER_FORMAT, server=server
             )
         except Exception as e:
             return self.set_status_save_progress(
-                phantom.APP_ERROR, VSPHERE_ERR_SERVER_CONNECT, e, server_ip=server
+                phantom.APP_ERROR, consts.VSPHERE_ERR_SERVER_CONNECT, e, server_ip=server
             )
 
         return phantom.APP_SUCCESS
@@ -205,24 +208,24 @@ class VsphereConnector(BaseConnector):
             vms = []
             page_count = 0
             object_count = 0
-            deadline = time.monotonic() + VSPHERE_PROPERTY_RETRIEVAL_TIMEOUT_SECONDS
+            deadline = time.monotonic() + consts.VSPHERE_PROPERTY_RETRIEVAL_TIMEOUT_SECONDS
             while result:
                 if time.monotonic() >= deadline:
                     raise RuntimeError(
-                        VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="time")
+                        consts.VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="time")
                     )
 
                 page_count += 1
-                if page_count > VSPHERE_MAX_PROPERTY_PAGES:
+                if page_count > consts.VSPHERE_MAX_PROPERTY_PAGES:
                     raise RuntimeError(
-                        VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="page")
+                        consts.VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="page")
                     )
 
                 objects = result.objects or []
                 object_count += len(objects)
-                if object_count > VSPHERE_MAX_PROPERTY_OBJECTS:
+                if object_count > consts.VSPHERE_MAX_PROPERTY_OBJECTS:
                     raise RuntimeError(
-                        VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="object")
+                        consts.VSPHERE_ERR_PROPERTY_RETRIEVAL_LIMIT.format(limit_name="object")
                     )
 
                 for obj in objects:
@@ -258,12 +261,12 @@ class VsphereConnector(BaseConnector):
             if isinstance(parent, vim.Datacenter):
                 return parent.name
             parent = getattr(parent, "parent", None)
-        return VSPHERE_CONST_DEFAULT_DATACENTER
+        return consts.VSPHERE_CONST_DEFAULT_DATACENTER
 
     def _wait_for_task(self, task, action, action_result):
         task_name = action.replace("_", " ")
         displayed_once = False
-        deadline = time.monotonic() + VSPHERE_TASK_TIMEOUT_SECONDS
+        deadline = time.monotonic() + consts.VSPHERE_TASK_TIMEOUT_SECONDS
 
         while True:
             state = task.info.state
@@ -277,22 +280,24 @@ class VsphereConnector(BaseConnector):
             elif time.monotonic() >= deadline:
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    VSPHERE_ERR_TASK_TIMEOUT,
+                    consts.VSPHERE_ERR_TASK_TIMEOUT,
                     task_name=task_name,
-                    timeout=VSPHERE_TASK_TIMEOUT_SECONDS,
+                    timeout=consts.VSPHERE_TASK_TIMEOUT_SECONDS,
                     state=state,
                 )
                 break
             elif state == vim.TaskInfo.State.queued:
-                self.send_progress(VSPHERE_PROG_TASK_QUEUED)
+                self.send_progress(consts.VSPHERE_PROG_TASK_QUEUED)
             elif state == vim.TaskInfo.State.running:
                 progress = task.info.progress
                 if progress:
                     self.send_progress(
-                        VSPHERE_PROG_TASK_COMPLETED_PERCENT, task_name=task_name, progress=progress
+                        consts.VSPHERE_PROG_TASK_COMPLETED_PERCENT,
+                        task_name=task_name,
+                        progress=progress,
                     )
                 elif not displayed_once:
-                    self.send_progress(VSPHERE_PROG_TASK_RUNNING)
+                    self.send_progress(consts.VSPHERE_PROG_TASK_RUNNING)
                     displayed_once = True
             time.sleep(2)
 
@@ -314,7 +319,7 @@ class VsphereConnector(BaseConnector):
 
         search = re.search(r"\[(.*)\](\[.*)", full_vmx_path)
         if not search:
-            return VSPHERE_CONST_DEFAULT_DATACENTER, full_vmx_path
+            return consts.VSPHERE_CONST_DEFAULT_DATACENTER, full_vmx_path
 
         datacenter = search.group(1)
         vmx_path = search.group(2)
@@ -366,7 +371,7 @@ class VsphereConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        ip_hostname = param[VSPHERE_JSON_IP_HOSTNAME]
+        ip_hostname = param[consts.VSPHERE_JSON_IP_HOSTNAME]
         all_vms = self._collect_vm_properties([*self._VM_PROPERTIES, "guest.net"])
         total_vms = len(all_vms)
         matched = False
@@ -379,18 +384,18 @@ class VsphereConnector(BaseConnector):
                 continue
 
             curr_data = action_result.add_data({})
-            curr_data[VSPHERE_JSON_VMX_PATH] = self._format_vmx_path(
+            curr_data[consts.VSPHERE_JSON_VMX_PATH] = self._format_vmx_path(
                 vm.get("_datacenter"), vm.get("summary.config.vmPathName")
             )
             curr_data[phantom.APP_JSON_IP] = ip
-            curr_data[VSPHERE_JSON_GUEST_NAME] = vm.get("name")
-            curr_data[VSPHERE_JSON_GUEST_HOST_NAME] = hostname
-            curr_data[VSPHERE_JSON_GUEST_FULL_NAME] = vm.get("config.guestFullName")
+            curr_data[consts.VSPHERE_JSON_GUEST_NAME] = vm.get("name")
+            curr_data[consts.VSPHERE_JSON_GUEST_HOST_NAME] = hostname
+            curr_data[consts.VSPHERE_JSON_GUEST_FULL_NAME] = vm.get("config.guestFullName")
 
             if vm.get("runtime.powerState") == vim.VirtualMachinePowerState.poweredOn:
-                curr_data[phantom.APP_JSON_STATE] = VSPHERE_CONST_VM_STATE_RUNNING
+                curr_data[phantom.APP_JSON_STATE] = consts.VSPHERE_CONST_VM_STATE_RUNNING
             else:
-                curr_data[phantom.APP_JSON_STATE] = VSPHERE_CONST_VM_STATE_NOT_RUNNING
+                curr_data[phantom.APP_JSON_STATE] = consts.VSPHERE_CONST_VM_STATE_NOT_RUNNING
 
             matched = True
             break
@@ -427,22 +432,22 @@ class VsphereConnector(BaseConnector):
                 continue
 
             curr_data = action_result.add_data({})
-            curr_data[VSPHERE_JSON_VMX_PATH] = self._format_vmx_path(
+            curr_data[consts.VSPHERE_JSON_VMX_PATH] = self._format_vmx_path(
                 vm.get("_datacenter"), vm.get("summary.config.vmPathName")
             )
             curr_data[phantom.APP_JSON_IP] = vm.get("guest.ipAddress")
-            curr_data[VSPHERE_JSON_GUEST_NAME] = vm.get("name")
-            curr_data[VSPHERE_JSON_GUEST_HOST_NAME] = vm.get("guest.hostName")
-            curr_data[VSPHERE_JSON_GUEST_FULL_NAME] = vm.get("config.guestFullName")
+            curr_data[consts.VSPHERE_JSON_GUEST_NAME] = vm.get("name")
+            curr_data[consts.VSPHERE_JSON_GUEST_HOST_NAME] = vm.get("guest.hostName")
+            curr_data[consts.VSPHERE_JSON_GUEST_FULL_NAME] = vm.get("config.guestFullName")
 
             if is_powered_on:
-                curr_data[phantom.APP_JSON_STATE] = VSPHERE_CONST_VM_STATE_RUNNING
+                curr_data[phantom.APP_JSON_STATE] = consts.VSPHERE_CONST_VM_STATE_RUNNING
                 total_running += 1
             else:
-                curr_data[phantom.APP_JSON_STATE] = VSPHERE_CONST_VM_STATE_NOT_RUNNING
+                curr_data[phantom.APP_JSON_STATE] = consts.VSPHERE_CONST_VM_STATE_NOT_RUNNING
 
-        action_result.update_summary({VSPHERE_JSON_TOTAL_GUESTS: total_vms})
-        action_result.update_summary({VSPHERE_JSON_TOTAL_GUESTS_RUNNING: total_running})
+        action_result.update_summary({consts.VSPHERE_JSON_TOTAL_GUESTS: total_vms})
+        action_result.update_summary({consts.VSPHERE_JSON_TOTAL_GUESTS_RUNNING: total_running})
         action_result.set_status(phantom.APP_SUCCESS)
 
     def _list_vms(self, action, config, param):
@@ -470,9 +475,9 @@ class VsphereConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        vm = self._find_vm_by_path(param[VSPHERE_JSON_VMX_PATH])
+        vm = self._find_vm_by_path(param[consts.VSPHERE_JSON_VMX_PATH])
         if vm is None:
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_VM_FROM_VMX_PATH)
+            return action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_VM_FROM_VMX_PATH)
 
         moref = vm["_moref"]
         power_state = vm.get("runtime.powerState")
@@ -489,7 +494,7 @@ class VsphereConnector(BaseConnector):
         else:
             action_result.set_status(
                 phantom.APP_SUCCESS,
-                VSPHERE_SUCC_CANT_EXEC,
+                consts.VSPHERE_SUCC_CANT_EXEC,
                 action=action,
                 state=self._format_power_state(power_state),
             )
@@ -545,9 +550,9 @@ class VsphereConnector(BaseConnector):
         # now create the query url, which is of the format 'https://{}/folder/{}?dcPath={}&dsName={}'
 
         file_url = {}
-        file_url[VSPHERE_CONST_URL] = f"https://{server}/folder/{file_path}"
-        file_url[VSPHERE_CONST_DATACENTER] = datacenter
-        file_url[VSPHERE_CONST_DATASTORE] = ds_name
+        file_url[consts.VSPHERE_CONST_URL] = f"https://{server}/folder/{file_path}"
+        file_url[consts.VSPHERE_CONST_DATACENTER] = datacenter
+        file_url[consts.VSPHERE_CONST_DATASTORE] = ds_name
 
         return file_url
 
@@ -658,19 +663,19 @@ class VsphereConnector(BaseConnector):
 
         self.save_progress(
             phantom.APP_PROG_DOWNLOADING_FILE_FROM_TO,
-            src=url_to_download[VSPHERE_CONST_URL],
+            src=url_to_download[consts.VSPHERE_CONST_URL],
             dest=local_file_path,
         )
 
         self.debug_print("Complete URL", url_to_download)
 
         # Create the param dictionary
-        keys = [VSPHERE_CONST_DATACENTER, VSPHERE_CONST_DATASTORE]
+        keys = [consts.VSPHERE_CONST_DATACENTER, consts.VSPHERE_CONST_DATASTORE]
         params = {x: url_to_download[x] for x in keys}
 
         try:
             r = requests.get(
-                url_to_download[VSPHERE_CONST_URL],
+                url_to_download[consts.VSPHERE_CONST_URL],
                 params=params,
                 verify=self._verify,
                 auth=self._auth,
@@ -679,14 +684,18 @@ class VsphereConnector(BaseConnector):
             )
         except Exception as e:
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_SERVER_CONNECTION, e),
+                action_result.set_status(
+                    phantom.APP_ERROR, consts.VSPHERE_ERR_SERVER_CONNECTION, e
+                ),
                 content_size,
             )
 
         if r.status_code != requests.codes.ok:  # pylint: disable=E1101
             return (
                 action_result.set_status(
-                    phantom.APP_ERROR, VSPHERE_ERR_SERVER_RETURNED_STATUS_CODE, code=r.status_code
+                    phantom.APP_ERROR,
+                    consts.VSPHERE_ERR_SERVER_RETURNED_STATUS_CODE,
+                    code=r.status_code,
                 ),
                 content_size,
             )
@@ -696,7 +705,9 @@ class VsphereConnector(BaseConnector):
 
         if not content_size:
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_CANNOT_GET_CONTENT_LENGTH),
+                action_result.set_status(
+                    phantom.APP_ERROR, consts.VSPHERE_ERR_CANNOT_GET_CONTENT_LENGTH
+                ),
                 content_size,
             )
 
@@ -704,19 +715,23 @@ class VsphereConnector(BaseConnector):
             bytes_to_download = int(content_size)
         except (TypeError, ValueError):
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_INVALID_CONTENT_LENGTH),
+                action_result.set_status(
+                    phantom.APP_ERROR, consts.VSPHERE_ERR_INVALID_CONTENT_LENGTH
+                ),
                 content_size,
             )
 
         if bytes_to_download <= 0:
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_EMPTY_FILE),
+                action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_EMPTY_FILE),
                 content_size,
             )
 
         if r.headers.get("transfer-encoding"):
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_TRANSFER_ENCODED_DOWNLOAD),
+                action_result.set_status(
+                    phantom.APP_ERROR, consts.VSPHERE_ERR_TRANSFER_ENCODED_DOWNLOAD
+                ),
                 content_size,
             )
 
@@ -724,7 +739,7 @@ class VsphereConnector(BaseConnector):
             return (
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    VSPHERE_ERR_DOWNLOAD_TOO_LARGE,
+                    consts.VSPHERE_ERR_DOWNLOAD_TOO_LARGE,
                     declared=bytes_to_download,
                     maximum=self._max_download_size_bytes,
                 ),
@@ -734,7 +749,7 @@ class VsphereConnector(BaseConnector):
         content_type = r.headers.get("content-type", "").lower()
         if expect_binary and content_type.startswith("text/"):
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_TEXT_CONTENT_TYPE),
+                action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_TEXT_CONTENT_TYPE),
                 content_size,
             )
 
@@ -759,26 +774,28 @@ class VsphereConnector(BaseConnector):
                             bytes_downloaded > bytes_to_download
                             or bytes_downloaded > self._max_download_size_bytes
                         ):
-                            download_limit_error = VSPHERE_ERR_FILE_SIZE_MISMATCH
+                            download_limit_error = consts.VSPHERE_ERR_FILE_SIZE_MISMATCH
                             break
                         file_handle.write(chunk)
                         file_handle.flush()
                         os.fsync(file_handle.fileno())
                         self.send_progress(
-                            VSPHERE_PROG_FINISHED_DOWNLOADING_STATUS,
+                            consts.VSPHERE_PROG_FINISHED_DOWNLOADING_STATUS,
                             float(bytes_downloaded) / float(bytes_to_download),
                         )
         except Exception as e:
             self._remove_local_file(local_file_path)
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_SERVER_CONNECTION, e),
+                action_result.set_status(
+                    phantom.APP_ERROR, consts.VSPHERE_ERR_SERVER_CONNECTION, e
+                ),
                 content_size,
             )
 
         if download_limit_error or bytes_downloaded != bytes_to_download:
             self._remove_local_file(local_file_path)
             return (
-                action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_FILE_SIZE_MISMATCH),
+                action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_FILE_SIZE_MISMATCH),
                 bytes_downloaded,
             )
 
@@ -824,8 +841,8 @@ class VsphereConnector(BaseConnector):
                     snap_list_dict[index].update({"key": index, "file_name": file_name})
                     # try to see if this is the snapshot we are looking for
                     # see if the display_Name for this snapshot has been filled in
-                    if VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]:
-                        if snap_list_dict[index][VSPHERE_JSON_DISPLAY_NAME] == snap_name:
+                    if consts.VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]:
+                        if snap_list_dict[index][consts.VSPHERE_JSON_DISPLAY_NAME] == snap_name:
                             if id is None:
                                 snap_path = snap_list_dict[index]["file_name"]
                                 break
@@ -841,7 +858,7 @@ class VsphereConnector(BaseConnector):
                     index = m.group(1)
                     display_name = m.group(2)
                     snap_list_dict[index].update(
-                        {"key": index, VSPHERE_JSON_DISPLAY_NAME: display_name}
+                        {"key": index, consts.VSPHERE_JSON_DISPLAY_NAME: display_name}
                     )
 
                     # try to see if this is the snapshot we are looking for
@@ -870,8 +887,8 @@ class VsphereConnector(BaseConnector):
                             snap_id == id
                             # see if the file name for this snapshot has been filled in
                             and "file_name" in snap_list_dict[index]
-                            and VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]
-                            and snap_list_dict[index][VSPHERE_JSON_DISPLAY_NAME] == snap_name
+                            and consts.VSPHERE_JSON_DISPLAY_NAME in snap_list_dict[index]
+                            and snap_list_dict[index][consts.VSPHERE_JSON_DISPLAY_NAME] == snap_name
                         ):
                             snap_path = snap_list_dict[index]["file_name"]
                             break
@@ -910,7 +927,7 @@ class VsphereConnector(BaseConnector):
         snap_list_url = self._create_url_of_file(server, "snapshotList", vm, datacenter)
         if not snap_list_url:
             return action_result.set_status(
-                phantom.APP_ERROR, VSPHERE_ERR_CANNOT_FIND_SNAPSHOT_LIST_FILE
+                phantom.APP_ERROR, consts.VSPHERE_ERR_CANNOT_FIND_SNAPSHOT_LIST_FILE
             )
 
         # we will be downloading files for this action, so create a tmp folder for it
@@ -920,12 +937,14 @@ class VsphereConnector(BaseConnector):
             temp_dir = mkdtemp(prefix="vsphere-", dir="/vault/tmp")
 
         if not os.path.exists(temp_dir):
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_CANNOT_MAKE_TEMP_FOLDER)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.VSPHERE_ERR_CANNOT_MAKE_TEMP_FOLDER
+            )
 
         # download the file that contains all the snapshots
-        self.save_progress(VSPHERE_PROG_SNAPSHOT_INFO_DOWNLOADING, snap_name=snap_name)
+        self.save_progress(consts.VSPHERE_PROG_SNAPSHOT_INFO_DOWNLOADING, snap_name=snap_name)
         local_file_path = (
-            f"{temp_dir}/{phantom.get_file_name_from_url(snap_list_url[VSPHERE_CONST_URL])}"
+            f"{temp_dir}/{phantom.get_file_name_from_url(snap_list_url[consts.VSPHERE_CONST_URL])}"
         )
         status_code, content_size = self._download_file(
             snap_list_url, action_result, local_file_path
@@ -939,22 +958,26 @@ class VsphereConnector(BaseConnector):
         snap_file = self._parse_snap_list_file(local_file_path, snap_name, id)
         if not snap_file:
             self._remove_temp_dir(temp_dir)
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_SNAPSHOT_PATH, snap_name)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.VSPHERE_ERR_SNAPSHOT_PATH, snap_name
+            )
 
         # got the file name, now get the url of this file_name
         snap_file_url = self._create_url_of_file(server, "snapshotData", vm, datacenter, snap_file)
         if not snap_file_url:
             self._remove_temp_dir(temp_dir)
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_SNAPSHOT_URL, snap_name)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.VSPHERE_ERR_SNAPSHOT_URL, snap_name
+            )
 
         # Set the status to failure, this is to override the successful download status of the snapshot list file
         action_result.set_status(phantom.APP_ERROR)
 
         os.remove(local_file_path)
 
-        local_file_path = f"{temp_dir}/{phantom.get_valid_file_name(phantom.get_valid_file_name(snap_name))}-{phantom.get_file_name_from_url(snap_file_url[VSPHERE_CONST_URL])}"
+        local_file_path = f"{temp_dir}/{phantom.get_valid_file_name(phantom.get_valid_file_name(snap_name))}-{phantom.get_file_name_from_url(snap_file_url[consts.VSPHERE_CONST_URL])}"
 
-        self.save_progress(VSPHERE_PROG_SNAPSHOT_DOWNLOADING, snap_name=snap_name)
+        self.save_progress(consts.VSPHERE_PROG_SNAPSHOT_DOWNLOADING, snap_name=snap_name)
         status_code, content_size = self._download_file(
             snap_file_url, action_result, local_file_path, expect_binary=True
         )
@@ -968,11 +991,11 @@ class VsphereConnector(BaseConnector):
                 server,
                 self.get_container_id(),
                 content_size,
-                VSPHERE_CONST_SNAPSHOT_FILE_TYPE,
+                consts.VSPHERE_CONST_SNAPSHOT_FILE_TYPE,
                 local_file_path,
                 action_result,
-                {VSPHERE_JSON_VMX_PATH: vmx_path},
-                ["os memory dump", VSPHERE_CONST_SNAPSHOT_FILE_TYPE],
+                {consts.VSPHERE_JSON_VMX_PATH: vmx_path},
+                ["os memory dump", consts.VSPHERE_CONST_SNAPSHOT_FILE_TYPE],
             )
 
         # remove the temp folder
@@ -997,13 +1020,15 @@ class VsphereConnector(BaseConnector):
         action_result.set_status(phantom.APP_ERROR)
 
         # Progress and config
-        self.save_progress(VSPHERE_PROG_SUSPEND_FILE_DOWNLOADING)
+        self.save_progress(consts.VSPHERE_PROG_SUSPEND_FILE_DOWNLOADING)
         server = config[phantom.APP_JSON_SERVER]
 
         vm_suspend_url = self._create_url_of_file(server, "suspend", vm, datacenter)
 
         if not vm_suspend_url:
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_CANNOT_FIND_SUSPEND_FILE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.VSPHERE_ERR_CANNOT_FIND_SUSPEND_FILE
+            )
 
         # we will be downloading file for this action, so create a tmp folder for it
         if hasattr(Vault, "get_vault_tmp_dir"):
@@ -1012,11 +1037,13 @@ class VsphereConnector(BaseConnector):
             temp_dir = mkdtemp(prefix="vsphere-", dir="/vault/tmp")
 
         if not os.path.exists(temp_dir):
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_CANNOT_MAKE_TEMP_FOLDER)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.VSPHERE_ERR_CANNOT_MAKE_TEMP_FOLDER
+            )
 
         # download it
         local_file_path = (
-            f"{temp_dir}/{phantom.get_file_name_from_url(vm_suspend_url[VSPHERE_CONST_URL])}"
+            f"{temp_dir}/{phantom.get_file_name_from_url(vm_suspend_url[consts.VSPHERE_CONST_URL])}"
         )
         status_code, content_size = self._download_file(
             vm_suspend_url, action_result, local_file_path, expect_binary=True
@@ -1032,11 +1059,11 @@ class VsphereConnector(BaseConnector):
                 server,
                 container_id,
                 content_size,
-                VSPHERE_CONST_SUSPEND_FILE_TYPE,
+                consts.VSPHERE_CONST_SUSPEND_FILE_TYPE,
                 local_file_path,
                 action_result,
-                {VSPHERE_JSON_VMX_PATH: vmx_path},
-                ["os memory dump", VSPHERE_CONST_SUSPEND_FILE_TYPE],
+                {consts.VSPHERE_JSON_VMX_PATH: vmx_path},
+                ["os memory dump", consts.VSPHERE_CONST_SUSPEND_FILE_TYPE],
             )
         finally:
             self._remove_temp_dir(temp_dir)
@@ -1078,32 +1105,36 @@ class VsphereConnector(BaseConnector):
 
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        vm = self._find_vm_by_path(param[VSPHERE_JSON_VMX_PATH], include_snapshot=True)
+        vm = self._find_vm_by_path(param[consts.VSPHERE_JSON_VMX_PATH], include_snapshot=True)
         if vm is None:
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_VM_FROM_VMX_PATH)
+            return action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_VM_FROM_VMX_PATH)
 
         datacenter = vm.get("_datacenter")
         moref = vm["_moref"]
         vmx_path = self._format_vmx_path(datacenter, vm.get("summary.config.vmPathName"))
-        snap_name = VSPHERE_CONST_SNAPSHOT_NAME_PREFIX + phantom.get_random_chars()
-        snap_desc = VSPHERE_CONST_SNAPSHOT_DESCRIPTION.format(container_id=self.get_container_id())
+        snap_name = consts.VSPHERE_CONST_SNAPSHOT_NAME_PREFIX + phantom.get_random_chars()
+        snap_desc = consts.VSPHERE_CONST_SNAPSHOT_DESCRIPTION.format(
+            container_id=self.get_container_id()
+        )
 
-        self.save_progress(VSPHERE_PROG_SNAPSHOT_NAME, snap_name=snap_name)
+        self.save_progress(consts.VSPHERE_PROG_SNAPSHOT_NAME, snap_name=snap_name)
 
         task = moref.CreateSnapshot_Task(
             name=snap_name, description=snap_desc, memory=True, quiesce=False
         )
         status_code = self._wait_for_task(task, action, action_result)
 
-        state_not_changed = VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED in action_result.get_message()
+        state_not_changed = (
+            consts.VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED in action_result.get_message()
+        )
 
         if phantom.is_fail(status_code) and not state_not_changed:
             return status_code
 
         message = (
-            VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED
+            consts.VSPHERE_VIRTUAL_MACHINE_NOT_CHANGED
             if state_not_changed
-            else VSPHERE_PROG_SNAPSHOT_TAKEN
+            else consts.VSPHERE_PROG_SNAPSHOT_TAKEN
         )
         self.save_progress(message)
         action_result.set_status(phantom.APP_SUCCESS, message)
@@ -1118,7 +1149,7 @@ class VsphereConnector(BaseConnector):
                 snap_name, id = self._get_latest_snapshot_info(vm)
                 if not snap_name or not id:
                     return action_result.set_status(
-                        phantom.APP_ERROR, VSPHERE_ERR_FAILED_TO_GET_SNAPSHOT_INFO
+                        phantom.APP_ERROR, consts.VSPHERE_ERR_FAILED_TO_GET_SNAPSHOT_INFO
                     )
                 self.debug_print(f"Latest snapshot: {snap_name} with id {id}")
 
@@ -1138,12 +1169,12 @@ class VsphereConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        vm = self._find_vm_by_path(param[VSPHERE_JSON_VMX_PATH], include_snapshot=True)
+        vm = self._find_vm_by_path(param[consts.VSPHERE_JSON_VMX_PATH], include_snapshot=True)
         if vm is None:
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_VM_FROM_VMX_PATH)
+            return action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_VM_FROM_VMX_PATH)
 
         moref = vm["_moref"]
-        snap_name = param.get(VSPHERE_JSON_SNAP_NAME)
+        snap_name = param.get(consts.VSPHERE_JSON_SNAP_NAME)
 
         try:
             if snap_name is not None:
@@ -1154,7 +1185,7 @@ class VsphereConnector(BaseConnector):
                 if snap_tree is None:
                     return action_result.set_status(
                         phantom.APP_ERROR,
-                        VSPHERE_ERR_FAILED_TO_REVERT_VM,
+                        consts.VSPHERE_ERR_FAILED_TO_REVERT_VM,
                         err_msg=f"Snapshot '{snap_name}' not found",
                     )
                 task = snap_tree.snapshot.RevertToSnapshot_Task()
@@ -1164,14 +1195,14 @@ class VsphereConnector(BaseConnector):
             status_code = self._wait_for_task(task, action, action_result)
         except Exception as e:
             return action_result.set_status(
-                phantom.APP_ERROR, VSPHERE_ERR_FAILED_TO_REVERT_VM, err_msg=str(e)
+                phantom.APP_ERROR, consts.VSPHERE_ERR_FAILED_TO_REVERT_VM, err_msg=str(e)
             )
 
         if phantom.is_fail(status_code):
             return status_code
 
         action_result.set_status(phantom.APP_SUCCESS, phantom.APP_SUCC_CMD_EXEC)
-        self.save_progress(VSPHERE_PROG_SNAPSHOT_REVERTED)
+        self.save_progress(consts.VSPHERE_PROG_SNAPSHOT_REVERTED)
 
         return action_result.get_status()
 
@@ -1191,9 +1222,9 @@ class VsphereConnector(BaseConnector):
 
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        vm = self._find_vm_by_path(param[VSPHERE_JSON_VMX_PATH])
+        vm = self._find_vm_by_path(param[consts.VSPHERE_JSON_VMX_PATH])
         if vm is None:
-            return action_result.set_status(phantom.APP_ERROR, VSPHERE_ERR_VM_FROM_VMX_PATH)
+            return action_result.set_status(phantom.APP_ERROR, consts.VSPHERE_ERR_VM_FROM_VMX_PATH)
 
         datacenter = vm.get("_datacenter")
         moref = vm["_moref"]
@@ -1207,12 +1238,15 @@ class VsphereConnector(BaseConnector):
             if phantom.is_fail(status_code):
                 return status_code
             action_result.set_status(phantom.APP_SUCCESS, phantom.APP_SUCC_CMD_EXEC)
-            self.save_progress(VSPHERE_PROG_SUSPENDED)
+            self.save_progress(consts.VSPHERE_PROG_SUSPENDED)
         else:
             power_state_str = self._format_power_state(power_state)
-            self.save_progress(VSPHERE_PROG_SKIPPING_SUSPEND, state=power_state_str)
+            self.save_progress(consts.VSPHERE_PROG_SKIPPING_SUSPEND, state=power_state_str)
             action_result.set_status(
-                phantom.APP_SUCCESS, VSPHERE_SUCC_CANT_EXEC, action=action, state=power_state_str
+                phantom.APP_SUCCESS,
+                consts.VSPHERE_SUCC_CANT_EXEC,
+                action=action,
+                state=power_state_str,
             )
 
         download = param[phantom.APP_JSON_DOWNLOAD] if phantom.APP_JSON_DOWNLOAD in param else False
@@ -1226,12 +1260,12 @@ class VsphereConnector(BaseConnector):
     def _test_asset_connectivity(self, config, param):
         if phantom.is_fail(self._connect_to_server(config)):
             self.debug_print("connect failed")
-            self.save_progress(VSPHERE_ERR_CONNECTIVITY_TEST)
-            return self.append_to_message(VSPHERE_ERR_CONNECTIVITY_TEST)
+            self.save_progress(consts.VSPHERE_ERR_CONNECTIVITY_TEST)
+            return self.append_to_message(consts.VSPHERE_ERR_CONNECTIVITY_TEST)
 
         self.debug_print("connect passed")
-        self.save_progress(VSPHERE_SUCC_CONNECTIVITY_TEST)
-        return self.set_status(phantom.APP_SUCCESS, VSPHERE_SUCC_CONNECTIVITY_TEST)
+        self.save_progress(consts.VSPHERE_SUCC_CONNECTIVITY_TEST)
+        return self.set_status(phantom.APP_SUCCESS, consts.VSPHERE_SUCC_CONNECTIVITY_TEST)
 
     def handle_action(self, param):
         """ """
