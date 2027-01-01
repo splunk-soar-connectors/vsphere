@@ -1,4 +1,4 @@
-# File: vsphere_connector.py
+# This source file is vsphere_connector.py.
 #
 # Copyright (c) 2016-2026 Splunk Inc.
 #
