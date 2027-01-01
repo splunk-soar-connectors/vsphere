@@ -1308,7 +1308,7 @@ class VsphereConnector(BaseConnector):
             if self._vs_server is not None:
                 Disconnect(self._vs_server)
                 self._vs_server = None
-        except:
+        except BaseException:
             pass
 
 
